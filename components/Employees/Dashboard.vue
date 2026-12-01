@@ -393,8 +393,11 @@ export default {
     },
     chartBaseOption() {
       return {
-        animationDuration: 650,
+        animation: true,
+        animationDuration: 900,
+        animationDurationUpdate: 700,
         animationEasing: "cubicOut",
+        animationEasingUpdate: "cubicInOut",
         textStyle: { fontFamily: "Segoe UI, Arial, sans-serif" },
         tooltip: {
           backgroundColor: "#fff",
@@ -729,6 +732,12 @@ export default {
               fontSize: 10,
               fontWeight: 700,
             },
+            animationDuration: 1200,
+            animationEasing: "cubicOut",
+            animationDelay: (idx) => idx * 70,
+            animationDurationUpdate: 700,
+            animationEasingUpdate: "cubicInOut",
+            animationDelayUpdate: (idx) => idx * 35,
           },
         ],
       });
@@ -752,7 +761,7 @@ export default {
 .ref-kpi span{font-size:13px;font-weight:600}
 .ref-kpi strong{font-size:30px;line-height:1.15}
 .ref-card h2{font-size:16px;font-weight:750;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ref-chart{height:240px;width:100%}
+.ref-chart{height:240px;width:100%;transition:opacity .35s ease,transform .35s ease}
 .ref-summary-row{display:flex;align-items:center;gap:10px;padding:15px 0;border-bottom:1px solid #f1f5f9;font-size:12px}
 .ref-summary-row:last-child{border:0}
 .ref-summary-row svg{color:#9898a8}
