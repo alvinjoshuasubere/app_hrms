@@ -1,23 +1,37 @@
 <template>
-  <div class="dashboard hr-dashboard hr-reference-final">
+  <div class="dashboard hr-dashboard hr-reference-final ref-2026-dashboard">
     <Loading v-if="loading"/>
     <div class="ref-workspace">
-      <header class="ref-heading"><h1>Dashboard</h1><button type="button" class="ref-refresh" @click="fetchData" :disabled="loading"><font-awesome-icon icon="sync-alt"/> Refresh data</button><label class="ref-search"><font-awesome-icon icon="magnifying-glass"/><input v-model="search" placeholder="Search birthday or retirement records" aria-label="Search birthday or retirement records"/></label></header>
-      <section class="ref-kpis">
-        <article v-for="item in kpiItems" :key="item.key" class="ref-card ref-kpi"><span>{{item.label}}</span><div class="ref-kpi-value"><strong>{{item.value}}</strong><span class="ref-trend" :class="trendClass(item.key)" :title="comparisonDate ? 'Compared with '+comparisonDate : 'No previous data snapshot'"><span v-if="trend(item.key) !== null">{{trend(item.key)>0?'↗ +':trend(item.key)<0?'↘ ':'→ '}}{{trend(item.key).toFixed(1)}}%</span><span v-else>{{trendFromZero(item.key) ? "New" : "—"}}</span></span></div><small class="ref-trend-caption">{{comparisonDate ? 'vs '+comparisonDate : 'No prior comparison'}}</small></article>
+      <header class="ref-heading">
+        <div><h1>Human Resource Dashboard</h1><p>Workforce and plantilla overview</p></div>
+        <div class="ref-heading-tools"><button type="button" class="ref-refresh" :disabled="loading" @click="fetchData"><font-awesome-icon icon="sync-alt"/> Refresh</button><label class="ref-search"><font-awesome-icon icon="magnifying-glass"/><input v-model="search" placeholder="Search employees" aria-label="Search employees"/></label></div>
+      </header>
+      <div v-if="fetchFailed" class="ref-data-alert" role="alert">Some employee data could not be loaded. Refresh to try again.</div>
+      <section class="ref-kpis" aria-label="Workforce indicators">
+        <article class="ref-card ref-kpi kpi-workforce"><span class="kpi-icon"><font-awesome-icon icon="users"/></span><div><strong>{{formatCount(employees.length)}}</strong><h2>Total Workforce</h2><small>All active employee records</small></div></article>
+        <article class="ref-card ref-kpi kpi-permanent"><span class="kpi-icon"><font-awesome-icon icon="briefcase"/></span><div><strong>{{formatCount(permanentCount)}}</strong><h2>Permanent Personnel</h2><small>{{pct(permanentCount,employees.length)}} of workforce</small></div></article>
+        <article class="ref-card ref-kpi kpi-plantilla"><span class="kpi-icon"><font-awesome-icon icon="file-alt"/></span><div><strong>{{plantillaAuthorized === null ? '—' : formatCount(plantillaAuthorized)}}</strong><h2>Authorized Plantilla</h2><small>{{plantillaAuthorized === null ? 'No position total available' : 'Approved position total'}}</small></div></article>
+        <article class="ref-card ref-kpi kpi-vacant"><span class="kpi-icon"><font-awesome-icon icon="chair"/></span><div><strong>{{vacantPositions === null ? '—' : formatCount(vacantPositions)}}</strong><h2>Vacant Positions</h2><small>{{vacantPositions === null ? 'No vacancy data available' : pct(vacantPositions,plantillaAuthorized)+' of plantilla'}}</small></div></article>
       </section>
-      <section class="ref-middle">
-        <article class="ref-card"><h2>Employment status</h2><div class="ref-chart" ref="statusChart"></div></article>
-        <article class="ref-card"><h2>Employees per department</h2><div class="ref-chart" ref="deptChart"></div></article>
-        <article class="ref-card ref-summary"><h2>Workforce overview</h2><div v-for="item in [{label:'Average age',value:averageAge,icon:'user-clock'},{label:'Departments',value:departments.length,icon:'building'},{label:'Birthdays today',value:birthdayToday.length,icon:'cake-candles'},{label:'Upcoming retirement',value:upcomingRetirement.length,icon:'hourglass-half'}]" :key="item.label" class="ref-summary-row"><font-awesome-icon :icon="item.icon"/><span>{{item.label}}</span><strong>{{item.value}}</strong></div></article>
+      <section class="ref-main-grid">
+        <article class="ref-card"><h2>Workforce Composition</h2><div class="ref-chart" ref="statusChart" role="img" aria-label="Employment status distribution chart"></div></article>
+        <article class="ref-card"><h2>Gender Distribution</h2><div class="ref-gender-stats"><div class="ref-gender-stat male"><font-awesome-icon icon="male"/><div><strong>{{formatCount(maleCount)}}</strong><small>{{pct(maleCount,employees.length)}}</small></div></div><div class="ref-gender-stat female"><font-awesome-icon icon="female"/><div><strong>{{formatCount(femaleCount)}}</strong><small>{{pct(femaleCount,employees.length)}}</small></div></div></div><div class="ref-gender-track"><span :style="{width:pct(maleCount,employees.length),background:'#277fe5'}"></span><span :style="{width:pct(femaleCount,employees.length),background:'#e6509e'}"></span></div><p v-if="otherGenderCount" class="ref-minor-note">{{otherGenderCount}} records have another or unspecified gender</p></article>
+        <article class="ref-card"><h2>Age Distribution</h2><div class="ref-chart" ref="ageChart" role="img" aria-label="Age distribution chart"></div></article>
+        <article class="ref-card"><h2>Plantilla Position Monitoring</h2><div class="plantilla-content"><div class="plantilla-donut" :style="plantillaFillStyle"><div><strong>{{plantillaFillPercent === null ? '—' : plantillaFillPercent.toFixed(1)+'%'}}</strong><span>Filled</span></div></div><div class="plantilla-details"><div><font-awesome-icon icon="briefcase"/><span>Authorized Positions</span><strong>{{plantillaAuthorized === null ? '—' : formatCount(plantillaAuthorized)}}</strong></div><div><font-awesome-icon icon="check-circle"/><span>Filled Positions</span><strong>{{plantillaFilled === null ? '—' : formatCount(plantillaFilled)}}</strong></div><div><font-awesome-icon icon="chair"/><span>Vacant Positions</span><strong>{{vacantPositions === null ? '—' : formatCount(vacantPositions)}}</strong></div></div></div><p v-if="plantillaAuthorized === null" class="ref-minor-note">Authorized and vacant position totals require a plantilla position source. Personnel counts are not treated as authorized positions.</p></article>
+        <article class="ref-card"><h2>Workforce by Department <small>(Top Offices)</small></h2><div class="ref-chart" ref="deptChart" role="img" aria-label="Employees by department chart"></div></article>
+        <article class="ref-card ref-quick"><h2><font-awesome-icon icon="bolt"/> Quick Access</h2><div class="ref-quick-grid">
+          <nuxt-link to="/employees" class="quick-blue"><font-awesome-icon icon="users"/><span>Employee<br/>Records</span></nuxt-link>
+          <nuxt-link to="/employees" class="quick-green"><font-awesome-icon icon="briefcase"/><span>Plantilla<br/>Management</span></nuxt-link>
+          <nuxt-link to="/employees" class="quick-purple"><font-awesome-icon icon="search"/><span>Recruitment<br/>&amp; Selection</span></nuxt-link>
+          <nuxt-link to="/employees" class="quick-yellow"><font-awesome-icon icon="calendar-alt"/><span>Attendance<br/>&amp; Leave</span></nuxt-link>
+          <nuxt-link to="/employees" class="quick-pink"><font-awesome-icon icon="chart-bar"/><span>Performance<br/>(SPMS)</span></nuxt-link>
+          <a href="#retirement-section" class="quick-cyan"><font-awesome-icon icon="hourglass-half"/><span>Retirement<br/>Planning</span></a>
+        </div><p class="ref-minor-note">Unconfigured modules open Employee Records.</p></article>
       </section>
-      <section class="ref-pairs">
-        <article class="ref-card"><h2>Age distribution</h2><div class="ref-chart" ref="ageChart"></div></article>
-        <article class="ref-card"><h2>Birthdays Today <span class="ref-count">{{birthdayToday.length}}</span></h2><div class="ref-list"><table v-if="filteredToday.length"><thead><tr><th>Full name</th><th>Department</th><th>Age</th></tr></thead><tbody><tr v-for="e in filteredToday" :key="e.empid"><td><span class="ref-avatar">{{(e.fullname||'?').charAt(0)}}</span>{{e.fullname}}</td><td>{{e.deptdesc}}</td><td>{{e.age}}</td></tr></tbody></table><p v-else class="ref-empty">{{search ? 'No matching records' : 'No birthdays today'}}</p></div></article>
-        <article class="ref-card"><h2>Gender distribution</h2><div class="ref-chart" ref="genderChart"></div></article>
-        <article class="ref-card"><h2>Upcoming Retirement <span class="ref-count">{{upcomingRetirement.length}}</span></h2><div class="ref-list"><table v-if="filteredRetirement.length"><thead><tr><th>Full name</th><th>Department</th><th>Age</th><th>Age 65 date</th></tr></thead><tbody><tr v-for="e in filteredRetirement" :key="e.empid"><td><span class="ref-avatar">{{(e.fullname||'?').charAt(0)}}</span>{{e.fullname}}</td><td>{{e.deptdesc}}</td><td><span class="ref-age">{{e.age}}</span></td><td>{{formatDate(e.retirementDate)}}</td></tr></tbody></table><p v-else class="ref-empty">{{search ? 'No matching records' : 'No upcoming retirement records'}}</p></div></article>
-        <article class="ref-card"><h2>Employees by employment type</h2><div class="ref-chart" ref="typeChart"></div></article>
-        <article class="ref-card"><h2>Birthdays by month</h2><div class="ref-chart" ref="birthdayChart"></div></article>
+      <section class="ref-card ref-indicators"><h2>Key HR Indicators</h2><div class="ref-indicator"><font-awesome-icon icon="graduation-cap"/><div><strong>Educational Attainment</strong><span>{{educationPercent === null ? 'Data unavailable' : "Bachelor's and above: "+educationPercent.toFixed(1)+'%'}}</span></div></div><div class="ref-indicator"><font-awesome-icon icon="layer-group"/><div><strong>Position Classification</strong><span>{{positionClassificationSummary}}</span></div></div><div class="ref-indicator"><font-awesome-icon icon="users"/><div><strong>Retirement Profile</strong><span>Due within 5 years: {{retirementFiveYears.length}} ({{pct(retirementFiveYears.length,employees.length)}})</span></div></div></section>
+      <section class="ref-detail-grid" id="retirement-section">
+        <article class="ref-card"><h2>Birthdays Today <span class="ref-count">{{birthdayToday.length}}</span></h2><div class="ref-list"><table v-if="filteredToday.length"><thead><tr><th>Employee</th><th>Department</th><th>Age</th></tr></thead><tbody><tr v-for="e in filteredToday" :key="e.empid"><td>{{e.fullname}}</td><td>{{e.deptdesc}}</td><td>{{e.age}}</td></tr></tbody></table><p v-else class="ref-empty">No matching birthdays today</p></div></article>
+        <article class="ref-card"><h2>Upcoming Retirement <span class="ref-count">{{upcomingRetirement.length}}</span></h2><div class="ref-list"><table v-if="filteredRetirement.length"><thead><tr><th>Employee</th><th>Department</th><th>Age 65</th></tr></thead><tbody><tr v-for="e in filteredRetirement" :key="e.empid"><td>{{e.fullname}}</td><td>{{e.deptdesc}}</td><td>{{formatDate(e.retirementDate)}}</td></tr></tbody></table><p v-else class="ref-empty">No matching upcoming retirement records</p></div></article>
       </section>
     </div>
   </div>
@@ -27,16 +41,7 @@ import axios from "axios";
 import * as echarts from "echarts";
 import Loading from "@/components/LoadingOverlay/Loadings";
 
-const palette = [
-  "#1d4ed8",
-  "#dbeafe",
-  "#1d4ed8",
-  "#dbeafe",
-  "#3b82f6",
-  "#93c5fd",
-  "#bfdbfe",
-  "#eff6ff",
-];
+const palette = ["#2fa070","#2989e6","#f5a12a","#7c56c8","#62b1ea","#a6c8f4"];
 
 export default {
   components: { Loading },
@@ -70,6 +75,21 @@ export default {
     };
   },
   computed: {
+    permanentCount() { return this.employees.filter(e => /permanent/i.test(String(e.EmploymentStatus||""))).length; },
+    maleCount() { return this.employees.filter(e => /^(male|m)$/i.test(String(e.genderdesc||"").trim())).length; },
+    femaleCount() { return this.employees.filter(e => /^(female|f)$/i.test(String(e.genderdesc||"").trim())).length; },
+    otherGenderCount() { return Math.max(0,this.employees.length-this.maleCount-this.femaleCount); },
+    // No position masterlist endpoint currently exists on the dashboard.
+    // Never infer authorized posts from employee counts.
+    plantillaAuthorized() { return null; },
+    plantillaFilled() { return null; },
+    vacantPositions() { return null; },
+    plantillaFillPercent() { return this.plantillaAuthorized > 0 ? this.plantillaFilled / this.plantillaAuthorized * 100 : null; },
+    plantillaFillStyle() { return {background:this.plantillaFillPercent === null ? 'conic-gradient(#dbe4ef 0 100%)' : 'conic-gradient(#39a546 '+this.plantillaFillPercent+'%,#e5ebf3 0)'}; },
+    retirementFiveYears() { const now=new Date(),limit=new Date(now.getFullYear()+5,now.getMonth(),now.getDate());return this.employees.filter(e=>{if(!e.birthdate)return false;const d=new Date(e.birthdate);if(Number.isNaN(d.getTime()))return false;const retirement=new Date(d.getFullYear()+65,d.getMonth(),d.getDate());return retirement>=now&&retirement<=limit;}); },
+    educationPercent() { return null; },
+    positionClassificationSummary() { return 'Classification data unavailable'; },
+
     kpiItems() {
       return [{key:"employees",label:"Total employees",value:this.employees.length},{key:"departments",label:"Departments",value:this.departments.length},{key:"birthdays",label:"Birthdays today",value:this.birthdayToday.length},{key:"retirement",label:"Upcoming retirement",value:this.upcomingRetirement.length}];
     },
@@ -234,6 +254,8 @@ export default {
     this.charts = [];
   },
   methods: {
+    formatCount(value) { return Number(value||0).toLocaleString("en-US"); },
+    pct(value,total) { return total ? (100*value/total).toFixed(1)+"%" : "0%"; },
     trend(key) {
       if (!this.previousSnapshot || this.fetchFailed) return null;
       const previous=this.previousSnapshot.values[key];
@@ -452,7 +474,8 @@ export default {
         const value={type:"value",minInterval:1,splitLine:{lineStyle:{color:"#e2e8f0"}}};
         chart.setOption({...this.chartBaseOption(),tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},grid:{left:12,right:24,top:20,bottom:12,containLabel:true},xAxis:horizontal?value:category,yAxis:horizontal?{...category,inverse:true}:value,series:[{type:"bar",data:values,barMaxWidth:36,itemStyle:{color,borderRadius:horizontal?[0,5,5,0]:[5,5,0,0]}}]});
       };
-      bar("ageChart",groups,counts,"#1d4ed8");
+      const ageChart=this.initChart("ageChart");
+      if(ageChart) ageChart.setOption({...this.chartBaseOption(),tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},grid:{top:6,right:65,bottom:14,left:10,containLabel:true},xAxis:{type:"value",minInterval:1,axisLabel:{color:"#60718b"},splitLine:{lineStyle:{color:"#edf1f7"}}},yAxis:{type:"category",inverse:true,data:groups,axisTick:{show:false},axisLine:{show:false},axisLabel:{color:"#0e2244",fontSize:11}},series:[{type:"bar",barMaxWidth:21,data:counts,itemStyle:{color:"#438af2",barBorderRadius:[0,5,5,0]},label:{show:true,position:"right",color:"#18274a",formatter:p=>p.value+" ("+(ages.length?Math.round(p.value/ages.length*100):0)+"%)"}}]});
       bar("typeChart",types,types.map(k=>map[k]),"#3b82f6",true);
       const chart=this.initChart("birthdayChart");
       if(chart)chart.setOption({...this.chartBaseOption(),tooltip:{trigger:"axis"},grid:{left:12,right:20,top:20,bottom:12,containLabel:true},xAxis:{type:"category",data:months,axisLabel:{color:"#64748b"}},yAxis:{type:"value",minInterval:1,splitLine:{lineStyle:{color:"#e2e8f0"}}},series:[{type:"line",data:birthdays,smooth:true,symbolSize:6,lineStyle:{color:"#1d4ed8",width:3},itemStyle:{color:"#1d4ed8"},areaStyle:{color:"#dbeafe"}}]});
@@ -488,7 +511,7 @@ export default {
         series: [
           {
             type: "pie",
-            radius: ["55%", "76%"],
+            radius: ["51%", "76%"],
             center: ["50%", "45%"],
             itemStyle: { borderRadius: 8, borderColor: "#fff", borderWidth: 4 },
             label: {
@@ -533,7 +556,7 @@ export default {
                 style: {
                   text: `${total}`,
                   fill: "#1d4ed8",
-                  fontSize: 30,
+                  fontSize: 27,
                   fontWeight: 800,
                   textAlign: "center",
                 },
@@ -657,131 +680,26 @@ export default {
       });
     },
     buildDeptChart() {
-      const empMap = this.countBy(
-          this.employees,
-          (e) => e.deptdesc || "Unknown"
-        ),
-        allDepts = this.departments.length
-          ? [
-              ...new Set([
-                ...this.departments.map((d) => d.deptdesc),
-                ...Object.keys(empMap),
-              ]),
-            ]
-          : Object.keys(empMap),
-        sorted = allDepts.sort((a, b) => (empMap[b] || 0) - (empMap[a] || 0)),
-        labels = sorted.filter(Boolean),
-        vals = labels.map((d) => empMap[d] || 0),
-        chart = this.initChart("deptChart");
-      if (!chart) return;
-      chart.setOption({
-        ...this.chartBaseOption(),
-        tooltip: {
-          ...this.chartBaseOption().tooltip,
-          trigger: "axis",
-          axisPointer: { type: "shadow" },
-          formatter: (params) => {
-            const p = params[0];
-            return `<div style="font-weight:700;margin-bottom:4px">${p.name}</div><div>${p.value} employees</div>`;
-          },
-        },
-        grid: {
-          left: "2%",
-          right: "4%",
-          top: "5%",
-          bottom: "18%",
-          containLabel: true,
-        },
-        dataZoom: labels.length > 8 ? [{type:"inside",startValue:0,endValue:7},{type:"slider",height:12,bottom:2,startValue:0,endValue:7}] : [],
-        xAxis: {
-          type: "category",
-          data: labels,
-          axisLabel: {
-            color: "#8e879a",
-            fontSize: 10,
-            interval: 0,
-            rotate: labels.length > 8 ? 28 : 0,
-          },
-          axisLine: { lineStyle: { color: "#ebe5f2" } },
-          axisTick: { show: false },
-        },
-        yAxis: {
-          type: "value",
-          minInterval: 1,
-          axisLabel: { color: "#97909e", fontSize: 10 },
-          splitLine: { lineStyle: { color: "#f1edf7" } },
-          axisLine: { show: false },
-        },
-        series: [
-          {
-            type: "bar",
-            data: vals.map((v, i) => ({
-              value: v,
-              itemStyle: {
-                color: i % 2 ? "#dbeafe" : "#1d4ed8",
-                barBorderRadius: [5, 5, 0, 0],
-              },
-            })),
-            barMaxWidth: 42,
-            showBackground: true,
-            backgroundStyle: { color: "#f6f2fb", borderRadius: [7, 7, 0, 0] },
-            label: {
-              show: true,
-              position: "top",
-              color: "#756989",
-              fontSize: 10,
-              fontWeight: 700,
-            },
-            animationDuration: 1200,
-            animationEasing: "cubicOut",
-            animationDelay: (idx) => idx * 70,
-            animationDurationUpdate: 700,
-            animationEasingUpdate: "cubicInOut",
-            animationDelayUpdate: (idx) => idx * 35,
-          },
-        ],
-      });
+      const map=this.countBy(this.employees,e=>e.deptdesc||"Unassigned");
+      const sorted=Object.keys(map).sort((a,b)=>map[b]-map[a]);
+      const top=sorted.slice(0,6);
+      if(sorted.length>6)top.push("Other Offices");
+      const values=top.map(k=>k==="Other Offices"?sorted.slice(6).reduce((n,d)=>n+map[d],0):map[k]);
+      const chart=this.initChart("deptChart");
+      if(!chart)return;
+      chart.setOption({...this.chartBaseOption(),tooltip:{trigger:"axis",axisPointer:{type:"shadow"}},grid:{top:4,right:55,bottom:16,left:12,containLabel:true},xAxis:{type:"value",minInterval:1,axisLabel:{color:"#64748b"},splitLine:{lineStyle:{color:"#edf1f7"}}},yAxis:{type:"category",inverse:true,data:top,axisTick:{show:false},axisLine:{show:false},axisLabel:{color:"#10234b",fontSize:11,width:118,overflow:"truncate"}},series:[{type:"bar",barMaxWidth:20,data:values,itemStyle:{color:"#3a9bec",barBorderRadius:[0,3,3,0]},label:{show:true,position:"right",color:"#14284e",fontWeight:700}}]});
     },
   },
 };
 </script>
 <style scoped>
-.hr-reference-final{position:static!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;background:#f8fafc!important}
-.ref-workspace{width:100%;padding:24px;box-sizing:border-box;color:#1d4ed8;font-family:font_R,"Segoe UI",sans-serif}
-.ref-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
-.ref-heading h1{font-size:24px;font-weight:750;margin:0}
-.ref-search{display:flex;align-items:center;gap:10px;background:#fff;border-radius:24px;padding:9px 16px;width: min(45%,460px);color:#9693a5;margin:0}
-.ref-search input{border:0;outline:0;width:100%;font:inherit;font-size:12px;background:transparent}
-.ref-kpis,.ref-middle,.ref-pairs{display:grid;gap:18px;margin-bottom:18px}
-.ref-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-.ref-middle{grid-template-columns:minmax(0,1fr) minmax(0,2.15fr) minmax(0,1fr)}
-.ref-pairs{grid-template-columns:repeat(2,minmax(0,1fr))}
-.ref-card{background:white;border-radius:20px;padding:20px;min-width:0}
-.ref-kpi{padding:20px 24px;display:flex;flex-direction:column;gap:8px}
-.ref-kpi span{font-size:13px;font-weight:600}
-.ref-kpi strong{font-size:30px;line-height:1.15}
-.ref-card h2{font-size:16px;font-weight:750;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ref-chart{height:240px;width:100%;transition:opacity .35s ease,transform .35s ease}
-.ref-summary-row{display:flex;align-items:center;gap:10px;padding:15px 0;border-bottom:1px solid #f1f5f9;font-size:12px}
-.ref-summary-row:last-child{border:0}
-.ref-summary-row svg{color:#9898a8}
-.ref-summary-row strong{margin-left:auto;font-size:14px}
-.ref-count{font-size:12px;color:#1d4ed8;background:#eff6ff;padding:4px 9px;border-radius:12px}
-.ref-list{max-height:240px;overflow:auto}
-.ref-list table{width:100%;border-collapse:collapse;font-size:12px;text-align:left}
-.ref-list th{color:#858596;font-weight:500;padding:10px 6px}
-.ref-list td{padding:10px 6px;border-top:1px solid #f1f5f9}
-.ref-avatar{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#eff6ff;color:#1d4ed8;margin-right:8px;font-weight:700}
-.ref-empty{padding:40px 0;text-align:center;color:#858596;font-size:13px}
-@media(max-width:1100px){.ref-middle{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-middle>article:nth-child(2){grid-column:span 1}.ref-summary{grid-column:1/-1}}
-@media(max-width:650px){.ref-workspace{padding:14px}.ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-middle,.ref-pairs{grid-template-columns:1fr}.ref-heading{flex-wrap:wrap}.ref-search{width:100%}.ref-card{padding:16px}.ref-chart{height:250px}}
-.ref-kpi-value{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.ref-kpi .ref-trend{font-size:12px;font-weight:700;white-space:nowrap}
-.ref-trend.higher{color:#00a889}.ref-trend.lower{color:#e34b55}.ref-trend.neutral{color:#9693a5}
-.ref-trend-caption{font-size:10px;color:#9693a5}
-.ref-age{display:inline-block;padding:3px 8px;background:#eff6ff;color:#1d4ed8;border-radius:8px;font-weight:700}
-.ref-refresh{margin-left:auto;border:1px solid #e2e8f0;background:white;color:#1d4ed8;border-radius:20px;padding:8px 14px;font-size:12px;white-space:nowrap}.ref-refresh:disabled{opacity:.5}
-.ref-refresh,.ref-count,.ref-age{background:#dbeafe;color:#1d4ed8;border-color:#bfdbfe}.ref-card{border:1px solid #e2e8f0}
-.ref-card{background:#ffffff}.ref-refresh{background:#1d4ed8;color:#ffffff;border-color:#1d4ed8}.ref-count,.ref-age{background:#dbeafe;color:#1d4ed8}
-.ref-workspace{color:#0f172a}.ref-card{background:#fff!important;border-color:#e2e8f0!important}.ref-count,.ref-age{color:#1d4ed8!important;background:#dbeafe!important}
+.ref-2026-dashboard{position:static!important;transform:none!important;inset:auto!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;background:#f5f9ff!important}
+.ref-workspace{width:100%;max-width:1600px;margin:auto;padding:16px;color:#10204b;font-family:Arial,"Segoe UI",sans-serif}
+.ref-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:15px}.ref-heading h1{font-size:20px;font-weight:800;margin:0;color:#102352}.ref-heading p{font-size:12px;color:#677998;margin:3px 0 0}.ref-heading-tools{display:flex;gap:10px;align-items:center}.ref-refresh{background:#1d62c3;color:white;border:0;border-radius:9px;padding:9px 13px;font-size:12px;cursor:pointer}.ref-refresh:disabled{opacity:.5}.ref-search{display:flex;align-items:center;gap:8px;border:1px solid #d8e3f1;background:#fff;border-radius:9px;padding:8px 12px;margin:0}.ref-search input{border:0;outline:0;min-width:190px;font:inherit;font-size:12px}.ref-data-alert{padding:12px;border:1px solid #f7ca85;background:#fffbeb;border-radius:9px;margin-bottom:12px}
+.ref-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:15px}.ref-card{min-width:0;background:#fff!important;border:1px solid #d3dfed!important;border-radius:14px;box-shadow:0 3px 9px rgba(22,58,111,.08);padding:16px}.ref-kpi{display:flex;gap:15px;align-items:center;padding:14px 18px;min-height:108px}.ref-kpi .kpi-icon{flex:0 0 56px;width:56px;height:56px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:25px;color:#fff}.ref-kpi strong{display:block;font-size:34px;line-height:1.08;letter-spacing:-1px}.ref-kpi h2{font-size:14px;margin:2px 0 1px;font-weight:800;line-height:1.2}.ref-kpi small{display:block;color:#435576;font-size:11px;line-height:1.25}.kpi-workforce{background:linear-gradient(125deg,#fff,#deefff)!important;border-color:#bad9f7!important}.kpi-workforce strong{color:#0a2b75}.kpi-workforce .kpi-icon{background:linear-gradient(140deg,#56b7f4,#034ca5)}.kpi-permanent{background:linear-gradient(125deg,#fff,#dbf5ee)!important;border-color:#b6e6d4!important}.kpi-permanent strong{color:#037653}.kpi-permanent .kpi-icon{background:linear-gradient(140deg,#70cd97,#129065)}.kpi-plantilla{background:linear-gradient(125deg,#fff,#eee8fe)!important;border-color:#d6cafa!important}.kpi-plantilla strong{color:#6531aa}.kpi-plantilla .kpi-icon{background:linear-gradient(140deg,#bc91ef,#7132b0)}.kpi-vacant{background:linear-gradient(125deg,#fff,#fff0d9)!important;border-color:#f8ddac!important}.kpi-vacant strong{color:#e36b0a}.kpi-vacant .kpi-icon{background:linear-gradient(140deg,#ffb846,#f57911)}
+.ref-main-grid{display:grid;grid-template-columns:1.08fr 1fr 1fr;gap:15px;margin-bottom:15px}.ref-main-grid>.ref-card{min-height:220px}.ref-card h2{font-size:15px;font-weight:800;margin:0 0 12px;color:#10204b}.ref-card h2 small{font-weight:500;color:#64748b;font-size:11px}.ref-chart{width:100%;height:190px}.ref-gender-stats{display:flex;align-items:center;justify-content:space-around;gap:12px;min-height:128px}.ref-gender-stat{display:flex;align-items:center;gap:12px}.ref-gender-stat svg{font-size:55px}.ref-gender-stat strong{font-size:27px;display:block;line-height:1.1}.ref-gender-stat small{display:block;font-weight:600}.ref-gender-stat.male{color:#2675f5}.ref-gender-stat.female{color:#df4fa0}.ref-gender-track{display:flex;height:20px;border-radius:7px;overflow:hidden;background:#eaf0f8;margin-top:4px}.ref-gender-track span{height:100%;display:block}.ref-minor-note{font-size:10px;color:#6b7891;margin:8px 0 0;line-height:1.4}
+.plantilla-content{display:flex;align-items:center;gap:13px;min-height:150px}.plantilla-donut{flex:0 0 125px;width:125px;height:125px;border-radius:50%;display:flex;align-items:center;justify-content:center}.plantilla-donut>div{background:#fff;border-radius:50%;width:91px;height:91px;display:flex;flex-direction:column;align-items:center;justify-content:center}.plantilla-donut strong{font-size:22px;color:#10204b}.plantilla-donut span{font-size:11px;color:#67748d}.plantilla-details{flex:1;min-width:0}.plantilla-details>div{display:flex;align-items:center;gap:7px;border:1px solid #dce5f0;border-radius:7px;padding:7px;margin:5px 0;font-size:11px}.plantilla-details svg{color:#178b57}.plantilla-details>div:last-child svg{color:#e8701c}.plantilla-details span{flex:1;min-width:0}.plantilla-details strong{font-size:13px}.ref-quick h2 svg{color:#168bdf}.ref-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ref-quick-grid a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:12px 4px;border-radius:11px;text-align:center;color:#10204b;text-decoration:none;font-size:11px;line-height:1.22;min-height:75px}.ref-quick-grid a:hover{filter:brightness(.96)}.ref-quick-grid svg{font-size:25px}.quick-blue{background:#e0f0fe}.quick-blue svg{color:#1581d5}.quick-green{background:#def6ec}.quick-green svg{color:#299e70}.quick-purple{background:#ece5fc}.quick-purple svg{color:#9a62d4}.quick-yellow{background:#fff3d7}.quick-yellow svg{color:#eeb22b}.quick-pink{background:#ffe4ee}.quick-pink svg{color:#d14b95}.quick-cyan{background:#dbf6fb}.quick-cyan svg{color:#119ab0}
+.ref-indicators{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:10px;align-items:center;margin-bottom:15px;padding:15px 18px}.ref-indicators h2{margin:0}.ref-indicator{display:flex;gap:10px;align-items:center;padding:5px 10px;border-left:1px solid #d7e1ed}.ref-indicator svg{font-size:26px;color:#278ddb}.ref-indicator strong{font-size:11px;display:block}.ref-indicator span{font-size:10px;display:block;color:#445675;line-height:1.4}.ref-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.ref-list{max-height:245px;overflow:auto}.ref-list table{width:100%;border-collapse:collapse;font-size:12px}.ref-list th,.ref-list td{padding:9px 6px;text-align:left;border-bottom:1px solid #edf1f6}.ref-list th{color:#65758e}.ref-count{font-size:11px;color:#1a6dc5;background:#e7f2fd;border-radius:20px;padding:3px 8px}.ref-empty{text-align:center;font-size:12px;color:#718099;padding:24px}
+@media(max-width:1150px){.ref-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-main-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-indicators{grid-template-columns:repeat(2,minmax(0,1fr))}.ref-indicators h2{grid-column:1/-1}}
+@media(max-width:720px){.ref-workspace{padding:12px}.ref-heading{align-items:flex-start;flex-direction:column}.ref-heading-tools{width:100%;flex-wrap:wrap}.ref-search{flex:1}.ref-search input{min-width:100px}.ref-main-grid,.ref-detail-grid{grid-template-columns:1fr}.ref-kpi{padding:12px;gap:10px;min-height:100px}.ref-kpi .kpi-icon{flex-basis:44px;height:44px;width:44px;font-size:20px}.ref-kpi strong{font-size:27px}.ref-kpi h2{font-size:12px}.ref-kpi small{font-size:10px}.ref-indicators{grid-template-columns:1fr}.ref-indicators h2{grid-column:auto}.ref-indicator{border-left:0;border-top:1px solid #d7e1ed;padding:10px 0}}
 </style>
